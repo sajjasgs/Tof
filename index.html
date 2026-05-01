@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ship Notice XML Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #F5F3EE;
+    --surface: #FFFFFF;
+    --surface2: #F0EDE7;
+    --border: #D8D4CC;
+    --border-strong: #B8B2A8;
+    --text: #1A1714;
+    --text-muted: #6B6560;
+    --text-hint: #9C9590;
+    --accent: #1A3A5C;
+    --accent-light: #E6EDF5;
+    --accent-mid: #2E5F8E;
+    --success: #1D5C35;
+    --success-bg: #E8F5EE;
+    --danger: #8B2020;
+    --danger-bg: #FBE8E8;
+    --warn: #7A4A00;
+    --warn-bg: #FDF3E0;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.05);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.10), 0 2px 4px rgba(0,0,0,0.06);
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--accent);
+    color: #fff;
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+  header .brand { display: flex; align-items: center; gap: 10px; }
+  header .brand svg { opacity: 0.9; }
+  header h1 { font-size: 15px; font-weight: 500; letter-spacing: 0.02em; }
+  header .badge {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.1em;
+    background: rgba(255,255,255,0.15); padding: 3px 8px; border-radius: 4px;
+    text-transform: uppercase;
+  }
+
+  /* ── Layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 60px);
+  }
+
+  /* ── Left Panel ── */
+  .panel-left {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 0;
+  }
+
+  .section {
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 1.5rem;
+  }
+  .section:last-child { border-bottom: none; }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 1rem;
+  }
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .section-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── Form fields ── */
+  .field { margin-bottom: 0.9rem; }
+  .field:last-child { margin-bottom: 0; }
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+    letter-spacing: 0.01em;
+  }
+  input[type="text"], input[type="date"], select {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    appearance: none;
+  }
+  input[type="text"]:focus, input[type="date"]:focus, select:focus {
+    outline: none;
+    border-color: var(--accent-mid);
+    box-shadow: 0 0 0 3px rgba(46,95,142,0.12);
+    background: var(--surface);
+  }
+  input[disabled] {
+    background: var(--surface2);
+    color: var(--text-hint);
+    cursor: not-allowed;
+  }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+  /* Address block */
+  .addr-group {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.1rem;
+    margin-bottom: 0.75rem;
+  }
+  .addr-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .addr-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    display: inline-block;
+  }
+
+  /* ── Material Table ── */
+  .materials-wrap { padding: 1.25rem 1.5rem; }
+
+  .mat-table-wrapper { overflow-x: auto; border-radius: var(--radius-lg); border: 1px solid var(--border); }
+  table.mat-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    min-width: 680px;
+  }
+  table.mat-table thead tr {
+    background: var(--accent);
+    color: #fff;
+  }
+  table.mat-table th {
+    padding: 9px 10px;
+    text-align: left;
+    font-weight: 500;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  table.mat-table td {
+    padding: 5px 6px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  table.mat-table tr:last-child td { border-bottom: none; }
+  table.mat-table tr:nth-child(even) td { background: var(--bg); }
+  table.mat-table input[type="text"],
+  table.mat-table input[type="number"] {
+    height: 30px;
+    padding: 0 7px;
+    font-size: 12px;
+    min-width: 0;
+  }
+  table.mat-table input[disabled] { width: 100%; }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 0.75rem; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface2); border-color: var(--accent-mid); color: var(--accent); }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .btn.primary:hover { background: var(--accent-mid); border-color: var(--accent-mid); color: #fff; }
+  .btn.danger-btn { border-color: #D8A8A8; color: var(--danger); }
+  .btn.danger-btn:hover { background: var(--danger-bg); }
+  .btn.sm { padding: 4px 10px; font-size: 11px; }
+
+  /* ── Right Panel ── */
+  .panel-right {
+    background: #1A1E26;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .preview-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    background: #12161C;
+    gap: 10px;
+  }
+  .preview-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.45);
+  }
+  .preview-actions { display: flex; gap: 8px; }
+  .preview-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.06);
+    color: rgba(255,255,255,0.75);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.15s;
+  }
+  .preview-btn:hover { background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.25); }
+  .preview-btn.gen { background: #1D5C35; border-color: #2D8C50; color: #fff; }
+  .preview-btn.gen:hover { background: #267A45; }
+
+  .xml-output {
+    flex: 1;
+    overflow: auto;
+    padding: 1.5rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    color: #ABB2BF;
+    white-space: pre;
+  }
+
+  /* XML syntax highlighting */
+  .xml-output .xt { color: #E06C75; }   /* tag */
+  .xml-output .xa { color: #D19A66; }   /* attribute */
+  .xml-output .xv { color: #98C379; }   /* value */
+  .xml-output .xc { color: #5C6370; font-style: italic; }   /* comment */
+  .xml-output .xd { color: #61AFEF; }   /* declaration */
+
+  .placeholder {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255,255,255,0.2);
+    gap: 12px;
+    font-size: 13px;
+  }
+  .placeholder svg { opacity: 0.15; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    background: var(--success-bg);
+    color: var(--success);
+    border: 1px solid #7DC99A;
+    border-radius: var(--radius-lg);
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: all 0.25s ease;
+    z-index: 999;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 3px; }
+  .panel-right ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .panel-right { min-height: 400px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+      <rect x="2" y="2" width="8" height="8" rx="2" fill="rgba(255,255,255,0.7)"/>
+      <rect x="12" y="2" width="8" height="8" rx="2" fill="rgba(255,255,255,0.4)"/>
+      <rect x="2" y="12" width="8" height="8" rx="2" fill="rgba(255,255,255,0.4)"/>
+      <rect x="12" y="12" width="8" height="8" rx="2" fill="rgba(255,255,255,0.7)"/>
+    </svg>
+    <h1>Ship Notice XML Generator</h1>
+  </div>
+  <span class="badge">ASN · 855</span>
+</header>
+
+<div class="layout">
+  <!-- ═══════════════ LEFT PANEL ═══════════════ -->
+  <div class="panel-left">
+
+    <!-- Shipment Reference -->
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">Shipment Reference</span>
+        <span class="section-line"></span>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>PO Number / Reference ID</label>
+          <input type="text" id="poNumber" placeholder="e.g. 1059488" />
+        </div>
+        <div class="field">
+          <label>Vendor-GS (ShipFrom Ref)</label>
+          <input type="text" id="shipFromRef" placeholder="e.g. 100333-701264" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Dates -->
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">Dates</span>
+        <span class="section-line"></span>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Requested Ship Date</label>
+          <input type="date" id="shipDate" />
+        </div>
+        <div class="field">
+          <label>Delivery Date</label>
+          <input type="date" id="deliveryDate" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Vendor Address (Type 8) -->
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">Vendor / Plant Address</span>
+        <span class="section-line"></span>
+      </div>
+      <div class="addr-group">
+        <div class="addr-title"><span class="addr-dot"></span> Address Type 8 — Ship From</div>
+        <div class="field">
+          <label>Name / EDI Name</label>
+          <input type="text" id="a8name" placeholder="e.g. EDI_113961_WESTERN CA" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Address ID</label>
+            <input type="text" id="a8id" placeholder="e.g. 701264" />
+          </div>
+          <div class="field">
+            <label>Address Line 1</label>
+            <input type="text" id="a8addr1" placeholder="Street address" />
+          </div>
+        </div>
+        <div class="field-row-3">
+          <div class="field">
+            <label>City</label>
+            <input type="text" id="a8city" placeholder="City" />
+          </div>
+          <div class="field">
+            <label>State</label>
+            <input type="text" id="a8state" placeholder="CA" maxlength="2" />
+          </div>
+          <div class="field">
+            <label>ZIP</label>
+            <input type="text" id="a8zip" placeholder="00000" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Plant / Receiving Address (Type 9) -->
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">Plant / Receiving Address</span>
+        <span class="section-line"></span>
+      </div>
+      <div class="addr-group">
+        <div class="addr-title"><span class="addr-dot" style="background:#2E5F8E"></span> Address Type 9 — Ship To</div>
+        <div class="field">
+          <label>Name</label>
+          <input type="text" id="a9name" placeholder="e.g. Southern Glazer's of KY" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Address ID</label>
+            <input type="text" id="a9id" placeholder="e.g. 2201-LOUI" />
+          </div>
+          <div class="field">
+            <label>Address Line 1</label>
+            <input type="text" id="a9addr1" placeholder="Street address" />
+          </div>
+        </div>
+        <div class="field-row-3">
+          <div class="field">
+            <label>City</label>
+            <input type="text" id="a9city" placeholder="City" />
+          </div>
+          <div class="field">
+            <label>State</label>
+            <input type="text" id="a9state" placeholder="KY" maxlength="2" />
+          </div>
+          <div class="field">
+            <label>ZIP</label>
+            <input type="text" id="a9zip" placeholder="00000" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Materials -->
+    <div class="materials-wrap">
+      <div class="section-header" style="margin-bottom:0.75rem;">
+        <span class="section-title">Line Items / Materials</span>
+        <span class="section-line"></span>
+      </div>
+
+      <div class="mat-table-wrapper">
+        <table class="mat-table">
+          <thead>
+            <tr>
+              <th style="width:32px">#</th>
+              <th>Material No. (IN)</th>
+              <th>UPC Code (UK)</th>
+              <th>Qty (CA)</th>
+              <th>Pack</th>
+              <th>Product Description</th>
+              <th style="width:36px"></th>
+            </tr>
+          </thead>
+          <tbody id="matBody"></tbody>
+        </table>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" onclick="addMaterial()">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Add Line Item
+        </button>
+      </div>
+    </div>
+
+  </div>
+  <!-- ═══════════════ END LEFT PANEL ═══════════════ -->
+
+  <!-- ═══════════════ RIGHT PANEL ═══════════════ -->
+  <div class="panel-right">
+    <div class="preview-toolbar">
+      <span class="preview-title">XML Preview</span>
+      <div class="preview-actions">
+        <button class="preview-btn gen" onclick="generateXML()">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><path d="M1 7l4 4 8-8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Generate XML
+        </button>
+        <button class="preview-btn" onclick="copyXML()">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><rect x="4" y="4" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M4 4V2.5A1.5 1.5 0 015.5 1h6A1.5 1.5 0 0113 2.5v6A1.5 1.5 0 0111.5 10H10" stroke="currentColor" stroke-width="1.2"/></svg>
+          Copy
+        </button>
+        <button class="preview-btn" onclick="downloadXML()">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><path d="M7 1v8M4 7l3 3 3-3M2 11h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download
+        </button>
+      </div>
+    </div>
+    <div class="xml-output" id="xmlOutput">
+      <div class="placeholder">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none"><rect x="8" y="6" width="32" height="36" rx="3" stroke="white" stroke-width="2"/><path d="M16 18h16M16 24h10M16 30h12" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Fill in the form and click <strong style="color:rgba(255,255,255,0.35)">Generate XML</strong> to preview
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let matRows = [];
+
+  function today() {
+    return new Date().toISOString().split('T')[0];
+  }
+
+  function addMaterial(data = {}) {
+    const id = Date.now();
+    matRows.push(id);
+    const tbody = document.getElementById('matBody');
+    const lineNum = matRows.length;
+    const tr = document.createElement('tr');
+    tr.id = 'row_' + id;
+    tr.innerHTML = `
+      <td style="text-align:center;color:var(--text-hint);font-size:11px;font-weight:600">${lineNum}</td>
+      <td><input type="text" placeholder="660051" value="${data.matNo||''}" id="matNo_${id}" /></td>
+      <td><input type="text" placeholder="48014629012115" value="${data.upc||''}" id="upc_${id}" /></td>
+      <td><input type="text" placeholder="10" value="${data.qty||''}" id="qty_${id}" style="width:56px" /></td>
+      <td><input type="text" placeholder="12" value="${data.pack||''}" id="pack_${id}" style="width:50px" /></td>
+      <td><input type="text" placeholder="Product description" value="${data.desc||''}" id="desc_${id}" style="width:100%;min-width:140px" /></td>
+      <td>
+        <button class="btn sm danger-btn" onclick="removeRow('${id}')">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  function removeRow(id) {
+    const idx = matRows.indexOf(id);
+    if (idx > -1) matRows.splice(idx, 1);
+    document.getElementById('row_' + id)?.remove();
+    renumberRows();
+  }
+
+  function renumberRows() {
+    matRows.forEach((id, i) => {
+      const tr = document.getElementById('row_' + id);
+      if (tr) tr.cells[0].textContent = i + 1;
+    });
+  }
+
+  function esc(str) {
+    return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function v(id) {
+    const el = document.getElementById(id);
+    return el ? el.value.trim() : '';
+  }
+
+  function generateXML() {
+    const todayStr = today();
+    const po = v('poNumber');
+    const shipFromRef = v('shipFromRef');
+    const shipDate = v('shipDate');
+    const deliveryDate = v('deliveryDate');
+
+    const a8name = v('a8name'), a8id = v('a8id'), a8addr1 = v('a8addr1');
+    const a8city = v('a8city'), a8state = v('a8state'), a8zip = v('a8zip');
+    const a9name = v('a9name'), a9id = v('a9id'), a9addr1 = v('a9addr1');
+    const a9city = v('a9city'), a9state = v('a9state'), a9zip = v('a9zip');
+
+    // Build items
+    let itemsXML = '';
+    matRows.forEach((id, i) => {
+      const lineNum = i + 1;
+      const matNo = v('matNo_' + id);
+      const upc = v('upc_' + id);
+      const qty = v('qty_' + id);
+      const pack = v('pack_' + id);
+      const desc = v('desc_' + id);
+      const upcBlock = upc ? `
+            <ItemIds>
+               <IdType>UK</IdType>
+               <ItemId>${esc(upc)}</ItemId>
+            </ItemIds>` : '';
+      itemsXML += `
+         <Item>
+            <HLevel>4</HLevel>
+            <ItemLevelCode>I</ItemLevelCode>
+            <LineItemId>${lineNum}</LineItemId>
+            <ItemIds>
+               <IdType>IN</IdType>
+               <ItemId>${esc(matNo)}</ItemId>
+            </ItemIds>${upcBlock}
+            <UnitsShipped>${esc(qty)}</UnitsShipped>
+            <ShippedUOM>CA</ShippedUOM>
+            <QOUOM/>
+            <Pack>${esc(pack)}</Pack>
+            <ProductDescription>${esc(desc)}</ProductDescription>
+         </Item>`;
+    });
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<tns:ShipNotices xmlns:tns='http://www.southernwine.com/ShipNotice'>
+   <ShipNotice>
+      <TrackingData>
+         <Sender>Ryder</Sender>
+         <Receiver>SGWS</Receiver>
+         <Application>855</Application>
+         <TransmissionDate>${todayStr}</TransmissionDate>
+      </TrackingData>
+      <TransactionPurpose>Replace</TransactionPurpose>
+      <NoticeDate>${todayStr}</NoticeDate>
+      <Dates>
+         <DateType>RequestedShip</DateType>
+         <Date>${esc(shipDate)}</Date>
+      </Dates>
+      <Dates>
+         <DateType>DeliveryDate</DateType>
+         <Date>${esc(deliveryDate)}</Date>
+      </Dates>
+      <Shipment>
+         <HLevel>1</HLevel>
+         <ShipLevelCode>S</ShipLevelCode>
+         <References>
+            <ReferenceType>WO</ReferenceType>
+            <ReferenceId>${esc(po)}</ReferenceId>
+         </References>
+         <Address>
+            <AddressType>8</AddressType>
+            <Name>${esc(a8name)}</Name>
+            <AddressId>${esc(a8id)}</AddressId>
+            <Address1>${esc(a8addr1)}</Address1>
+            <City>${esc(a8city)}</City>
+            <State>${esc(a8state)}</State>
+            <Zip>${esc(a8zip)}</Zip>
+            <Country>US</Country>
+         </Address>
+         <Address>
+            <AddressType>9</AddressType>
+            <Name>
+               <![CDATA[ ${a9name} ]]>
+            </Name>
+            <AddressId>${esc(a9id)}</AddressId>
+            <Address1>${esc(a9addr1)}</Address1>
+            <City>${esc(a9city)}</City>
+            <State>${esc(a9state)}</State>
+            <Zip>${esc(a9zip)}</Zip>
+            <Country>US</Country>
+         </Address>
+         <Order>
+            <HLevel>2</HLevel>
+            <OrderLevelCode>O</OrderLevelCode>
+            <OrderReference>${esc(po)}</OrderReference>
+            <References>
+               <ReferenceType>VN</ReferenceType>
+               <ReferenceId>${esc(po)}</ReferenceId>
+               <ReferenceDescription/>
+            </References>
+            <References>
+               <ReferenceType>ShipFrom</ReferenceType>
+               <ReferenceId>${esc(shipFromRef)}</ReferenceId>
+               <ReferenceDescription/>
+            </References>
+            <Pack>
+               <HLevel>3</HLevel>
+               <PackLevelCode>P</PackLevelCode>${itemsXML}
+            </Pack>
+         </Order>
+      </Shipment>
+   </ShipNotice>
+</tns:ShipNotices>`;
+
+    renderXML(xml);
+    window._generatedXML = xml;
+    window._generatedPO = po || 'ShipNotice';
+  }
+
+  function renderXML(xml) {
+    const container = document.getElementById('xmlOutput');
+    // Simple syntax highlighting
+    const highlighted = xml
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      // Fix back CDATAs and entities we want real
+      .replace(/&lt;\!\[CDATA\[/g, '<span class="xc">&lt;![CDATA[')
+      .replace(/\]\]&gt;/g, ']]&gt;</span>')
+      .replace(/&lt;\?xml[^?]*\?&gt;/g, m => `<span class="xd">${m}</span>`)
+      .replace(/&lt;\/([^&]+)&gt;/g, (m, tag) => `<span class="xt">&lt;/${tag}&gt;</span>`)
+      .replace(/&lt;([^\/&!\s][^&\s>]*)(\s[^>]*)?\s*\/&gt;/g,
+        (m, tag, attrs) => `<span class="xt">&lt;${tag}${attrs||''}/&gt;</span>`)
+      .replace(/&lt;([^\/&!\s][^&\s>]*)([^&>]*)&gt;/g,
+        (m, tag, rest) => `<span class="xt">&lt;${tag}</span>${rest}<span class="xt">&gt;</span>`);
+
+    container.innerHTML = highlighted;
+  }
+
+  function getXML() {
+    return window._generatedXML || '';
+  }
+
+  function copyXML() {
+    const xml = getXML();
+    if (!xml) { showToast('Generate XML first!', true); return; }
+    navigator.clipboard.writeText(xml).then(() => showToast('Copied to clipboard!'));
+  }
+
+  function downloadXML() {
+    const xml = getXML();
+    if (!xml) { showToast('Generate XML first!', true); return; }
+    const po = window._generatedPO || 'ShipNotice';
+    const blob = new Blob([xml], { type: 'application/xml' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `ShipNotice_${po}.xml`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast(`Downloaded ShipNotice_${po}.xml`);
+  }
+
+  function showToast(msg, warn = false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.background = warn ? 'var(--warn-bg)' : 'var(--success-bg)';
+    t.style.color = warn ? 'var(--warn)' : 'var(--success)';
+    t.style.borderColor = warn ? '#D4B060' : '#7DC99A';
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  // Init with one empty row and pre-fill sample dates
+  addMaterial();
+  const d = new Date();
+  const offset = (days) => {
+    const nd = new Date(d); nd.setDate(d.getDate() + days);
+    return nd.toISOString().split('T')[0];
+  };
+  document.getElementById('shipDate').value = offset(7);
+  document.getElementById('deliveryDate').value = offset(14);
+</script>
+</body>
+</html>
